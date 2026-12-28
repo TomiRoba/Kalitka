@@ -11,6 +11,8 @@ import android.widget.TextView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -107,7 +109,7 @@ class ScreenshotTest {
     }
 
     /** A week of use, opened day by day: within the limit, over it, and before the limit existed. */
-    private fun week(theme: ThemeId, name: String) {
+    private fun useForAWeek() {
         val stats = shadowOf(app.getSystemService(UsageStatsManager::class.java))
         val today = LocalDate.now()
         fun use(pkg: String, daysAgo: Long, hour: Int, minutes: Long) {
@@ -121,6 +123,11 @@ class ScreenshotTest {
             use("com.zhiliaoapp.musically", ago, 12, 10)
             use("com.google.android.youtube", ago, 14, 55)
         }
+    }
+
+    private fun week(theme: ThemeId, name: String) {
+        useForAWeek()
+        val today = LocalDate.now()
         app.setTheme(theme)
         val state = AppState(theme = theme, rules = listOf(rule), pastRules = listOf(PastRules(today.minusDays(5).toEpochDay(), emptyList())))
         compose.setContent { KalitkaTheme { Box(Modifier.fillMaxSize()) { Backdrop(); TodayScreen(state, all, {}, {}) } } }
@@ -143,6 +150,26 @@ class ScreenshotTest {
         tap(5)
         compose.onNodeWithText("Лимитов в этот день не было").assertDoesNotExist()
     }
+
+    private fun recap(theme: ThemeId, name: String) {
+        useForAWeek()
+        app.setTheme(theme)
+        val log = listOf("Ответить маме", "Посмотреть адрес кафе", "Ответить маме на сообщение").map { LogEntry(System.currentTimeMillis(), "com.instagram.android", it, 5, 5) }
+        app.store.update { it.copy(rules = listOf(rule), log = log) }
+        compose.setContent {
+            val state by app.store.state.collectAsState()
+            KalitkaTheme { Box(Modifier.fillMaxSize()) { Backdrop(); TodayScreen(state, all, {}, {}, LocalDate.of(2026, 12, 27)) } }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Итог недели").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("2 раза").assertExists()
+        compose.onNodeWithText("Закрыть").performScrollTo()
+        save(name)
+        compose.onNodeWithText("Закрыть").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Итог недели").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun recapForest() = recap(ThemeId.FOREST, "recap")
+    @Test fun recapPaper() = recap(ThemeId.PAPER, "recap_paper")
 
     @Test fun weekDays() = week(ThemeId.FOREST, "week")
     @Test fun weekDaysPaper() = week(ThemeId.PAPER, "week_paper")

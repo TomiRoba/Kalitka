@@ -131,7 +131,7 @@ object Gatekeeper {
         return noVowels || stuck || run
     }
 
-    private fun similar(a: List<String>, b: List<String>): Boolean {
+    fun similar(a: List<String>, b: List<String>): Boolean {
         fun stems(l: List<String>) = l.filter { it !in stop }.map { it.take(5) }.toSet()
         val x = stems(a)
         val y = stems(b)

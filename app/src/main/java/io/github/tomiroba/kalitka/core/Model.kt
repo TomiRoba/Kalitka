@@ -73,4 +73,7 @@ data class AppState(
     val iconFollowsTheme: Boolean = true,
     val liveBackground: Boolean = true,
     val hero: HeroId = HeroId.CANDLE,
+    /** The epoch day on which the week's summary was closed. */
+    val recapClosed: Long = 0,
+    val tileAdded: Boolean = false,
 )

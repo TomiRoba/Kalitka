@@ -154,4 +154,18 @@
     <string name="limit_done">used up</string>
     <string name="limit_over">%s over</string>
     <string name="limit_of">%1$s of %2$s</string>
+    <string name="close">Close</string>
+    <string name="quoted">“%s”</string>
+    <string name="recap">Your week</string>
+    <string name="recap_total">on the phone this week, about %s a day</string>
+    <string name="recap_best">Calmest day</string>
+    <string name="recap_best_time">%1$s limited, %2$s in total</string>
+    <string name="recap_reason">Most common reason at the gate</string>
+    <string name="recap_quiet">Nobody knocked this week</string>
+    <string name="recap_varied">A different reason every time</string>
+    <string name="quick_session">Quick session</string>
+    <string name="quick_text">A button in the notification shade: one tap and %d minutes of focus. It closes the apps picked above or, if none are, those with limits.</string>
+    <string name="quick_add">Add to the shade</string>
+    <string name="quick_manual">Pull down the shade, tap the pencil and drag “Quick session” up.</string>
+    <plurals name="times"><item quantity="one">%d time</item><item quantity="other">%d times</item></plurals>
 </resources>

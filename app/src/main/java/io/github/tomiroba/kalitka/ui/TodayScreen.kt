@@ -21,15 +21,19 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.tomiroba.kalitka.R
 import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.AppState
+import io.github.tomiroba.kalitka.core.DayTotal
 import io.github.tomiroba.kalitka.core.budget
+import io.github.tomiroba.kalitka.core.recap
+import io.github.tomiroba.kalitka.core.recapDue
 import io.github.tomiroba.kalitka.data.Access
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
-fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRule: () -> Unit) {
+fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRule: () -> Unit, day: LocalDate = LocalDate.now()) {
     val app = LocalContext.current.app
     val owner = LocalLifecycleOwner.current
     val guarded = remember(state.rules) { state.rules.flatMap { it.apps }.toSet() }
@@ -41,7 +45,6 @@ fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRu
     // With no rules yet, show everything the user opens by hand.
     val counted = { usage: Map<String, Long> -> if (guarded.isEmpty()) app.apps.opened(usage) else usage.filterKeys { it in guarded } }
     val today = remember(week, guarded) { week?.last()?.second?.let(counted).orEmpty() }
-    val day = LocalDate.now()
     val phone = remember(week) { week?.last()?.second?.let(app.apps::opened)?.values?.sum() ?: 0L }
     // The picture shows the limit closest to running out. On entering, the day so far plays out in a moment.
     val budget = budget(state, today, day.dayOfWeek.value)
@@ -64,6 +67,14 @@ fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRu
         Text(stringResource(if (guarded.isEmpty()) R.string.total_all else R.string.total_guarded), style = Type.small, color = Palette.muted, textAlign = TextAlign.Center)
         if (guarded.isNotEmpty()) Text(stringResource(R.string.total_phone, duration((phone / 60_000).toInt())), Modifier.padding(top = 2.dp), style = Type.small, color = Palette.muted)
         Spacer(Modifier.height(28.dp))
+
+        week?.takeIf { recapDue(day, state.recapClosed) }?.let { days ->
+            val recap = remember(days, guarded, state.log) {
+                val start = days.first().first.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                recap(days.map { (date, usage) -> DayTotal(date, counted(usage).values.sum(), app.apps.opened(usage).values.sum()) }, state.log.filter { it.at >= start })
+            }
+            if (recap != null) { RecapCard(recap) { app.store.update { it.copy(recapClosed = day.toEpochDay()) } }; Spacer(Modifier.height(28.dp)) }
+        }
 
         if (state.rules.isEmpty()) {
             Panel {

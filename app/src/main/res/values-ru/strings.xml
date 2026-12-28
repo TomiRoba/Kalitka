@@ -154,4 +154,18 @@
     <string name="limit_done">лимит исчерпан</string>
     <string name="limit_over">сверх лимита %s</string>
     <string name="limit_of">%1$s из %2$s</string>
+    <string name="close">Закрыть</string>
+    <string name="quoted">«%s»</string>
+    <string name="recap">Итог недели</string>
+    <string name="recap_total">в телефоне за неделю, около %s в день</string>
+    <string name="recap_best">Самый спокойный день</string>
+    <string name="recap_best_time">%1$s с лимитом, всего %2$s</string>
+    <string name="recap_reason">Чаще всего у калитки</string>
+    <string name="recap_quiet">За неделю никто не стучался</string>
+    <string name="recap_varied">Каждый раз новая причина</string>
+    <string name="quick_session">Быстрая сессия</string>
+    <string name="quick_text">Кнопка в шторке: одно нажатие, и %d минут фокуса. Закрывает приложения, выбранные выше, а если их нет, то все с лимитом.</string>
+    <string name="quick_add">Добавить в шторку</string>
+    <string name="quick_manual">Открой шторку, нажми карандаш и перетащи «Быстрая сессия» наверх.</string>
+    <plurals name="times"><item quantity="one">%d раз</item><item quantity="few">%d раза</item><item quantity="many">%d раз</item><item quantity="other">%d раза</item></plurals>
 </resources>

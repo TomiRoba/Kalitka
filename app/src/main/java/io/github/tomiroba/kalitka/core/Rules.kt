@@ -31,6 +31,18 @@ fun Session.phase(now: Long): Phase? {
     return null
 }
 
+/** When the whole session is over, breaks included. */
+val Session.endsAt get() = startedAt + (setup.focusMin * setup.rounds + setup.breakMin * (setup.rounds - 1)) * MIN
+
+const val QUICK_MIN = 25
+
+/** A session for one tap: the apps picked for sessions or, failing that, those with limits. Null if one is running or there is nothing to close. */
+fun quickSession(state: AppState, now: Long): Session? {
+    if (state.session?.phase(now) != null) return null
+    val apps = state.setup.apps.ifEmpty { state.rules.filter { it.enabled }.flatMap { it.apps }.toSet() }
+    return if (apps.isEmpty()) null else Session(now, SessionSetup(apps, focusMin = QUICK_MIN))
+}
+
 /** The moment the window covering [at] closes, or null if [at] is outside of it. */
 fun Rule.windowEnd(at: ZonedDateTime): ZonedDateTime? {
     val midnight = at.toLocalDate().atStartOfDay(at.zone)

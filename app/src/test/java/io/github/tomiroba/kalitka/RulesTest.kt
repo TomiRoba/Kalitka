@@ -3,6 +3,7 @@ package io.github.tomiroba.kalitka
 import io.github.tomiroba.kalitka.core.*
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -72,6 +73,34 @@ class RulesTest {
         assertEquals(listOf(null, 45, 45, 60, 60), listOf(99L, 100, 102, 103, 104).map { s.minutesOn(it) })
         assertEquals(s, rememberRules(s, s, 110))
         assertEquals(listOf(119L), s.change(120, 5).pastRules.map { it.until })
+    }
+
+    @Test fun `the week in a few numbers`() {
+        val sunday = LocalDate.of(2026, 12, 27)
+        // Monday has no data, today is nearly untouched: neither may win.
+        val days = listOf(0 to 0, 50 to 90, 20 to 200, 20 to 100, 30 to 60, 40 to 70, 0 to 5)
+            .mapIndexed { i, (c, p) -> DayTotal(sunday.minusDays(6L - i), c * 60_000L, p * 60_000L) }
+        fun said(vararg texts: String) = texts.map { LogEntry(0, "a", it, 5, 5) }
+        val r = recap(days, said("Ответить маме", "посмотреть адрес кафе", "маме ответить на сообщение", "оплатить счёт"))!!
+        assertEquals(LocalDate.of(2026, 12, 24), r.best.date)
+        assertEquals(listOf(525L, 104L), listOf(r.phone, r.perDay).map { it / 60_000 })
+        assertEquals("маме ответить на сообщение" to 2, r.reason to r.times)
+        assertNull(recap(days, said("оплатить счёт", "посмотреть адрес"))!!.reason)
+        assertEquals(0, recap(days, emptyList())!!.requests)
+        assertNull(recap(days.takeLast(2), emptyList()))
+        assertTrue(recapDue(sunday, 0) && !recapDue(sunday, sunday.toEpochDay()) && !recapDue(sunday.plusDays(1), 0))
+    }
+
+    @Test fun `quick session`() {
+        val s = AppState(rules = listOf(limit))
+        assertEquals(setOf("a", "b"), quickSession(s, 0)!!.setup.apps)
+        assertEquals(setOf("x"), quickSession(s.copy(setup = SessionSetup(setOf("x"), 90, 5, 4)), 0)!!.setup.apps)
+        assertEquals(25 * 60_000L, quickSession(s, 0)!!.endsAt)
+        assertNull(quickSession(AppState(), 0))
+        val running = s.copy(session = quickSession(s, 0))
+        assertNull(quickSession(running, 24 * 60_000L))
+        assertNotNull(quickSession(running, 25 * 60_000L))
+        assertEquals(115 * 60_000L, Session(0, SessionSetup(setOf("x"), 25, 5, 4)).endsAt)
     }
 
     @Test fun usage() {

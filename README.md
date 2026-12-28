@@ -10,9 +10,9 @@ An Android app blocker with a gatekeeper. When the time for an app is up, the ga
 
 - **Limits**: a daily allowance for one app or shared by several, on the days you choose.
 - **Closed hours**: apps stay closed during a time window, including overnight.
-- **Sessions**: a focus timer, regular or Pomodoro.
+- **Sessions**: a focus timer, regular or Pomodoro, and a quick one from the notification shade.
 - **Gatekeeper**: asks why you need the app, then gives a short pass or refuses.
-- **Statistics**: today, the past week and the reasons you gave.
+- **Statistics**: today, any day of the past week, the reasons you gave and a short summary on Sundays.
 - **Widget**: time on the phone today, kept up to date in the background.
 - **Six themes** with slowly moving backgrounds, and a candle, an eclipse or water that shows the time left today. The widget and the launcher icon follow the theme.
 

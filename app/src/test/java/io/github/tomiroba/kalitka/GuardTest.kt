@@ -1,6 +1,7 @@
 package io.github.tomiroba.kalitka
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
@@ -22,6 +23,12 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import android.os.Process
+import android.provider.Settings
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import java.lang.reflect.Proxy
+import io.github.tomiroba.kalitka.guard.SessionTile
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowUsageStatsManager
 
@@ -69,6 +76,40 @@ class GuardTest {
     }
 
     private fun settle() = repeat(20) { Thread.sleep(10); ShadowLooper.idleMainLooper() }
+
+    /** Stands in for the system's notification shade and returns the names of the calls it receives. */
+    private fun attachToShade(tile: TileService): List<String> {
+        val calls = mutableListOf<String>()
+        val type = Class.forName("android.service.quicksettings.IQSService")
+        val shade = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ -> calls += method.name; null }
+        val face = Tile::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        fun put(owner: Class<*>, target: Any, field: String, value: Any) = owner.getDeclaredField(field).apply { isAccessible = true }.set(target, value)
+        put(Tile::class.java, face, "mService", shade)
+        put(TileService::class.java, tile, "mService", shade)
+        put(TileService::class.java, tile, "mTile", face)
+        return calls
+    }
+
+    @Test fun `the tile starts a session and does not end it`() {
+        app.store.update { AppState(rules = listOf(limit)) }
+        val tile = Robolectric.buildService(SessionTile::class.java).create().get()
+        val calls = attachToShade(tile)
+        tile.onClick()
+        assertEquals("no access yet", null, app.store.state.value.session)
+        assertEquals(listOf("startActivity"), calls)
+
+        shadowOf(app.getSystemService(AppOpsManager::class.java)).setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
+        Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, ComponentName(app, GuardService::class.java).flattenToString())
+        tile.onClick()
+        val session = app.store.state.value.session
+        assertEquals(setOf("feed"), session?.setup?.apps)
+        tile.onStartListening()
+        assertEquals(Tile.STATE_ACTIVE, tile.qsTile.state)
+        tile.onClick()
+        assertEquals(session, app.store.state.value.session)
+        assertEquals(2, calls.count { it == "startActivity" })
+        assertEquals("SESSION", gateAfterOpening("feed"))
+    }
 
     @Test fun `limit reached`() {
         app.store.update { AppState(rules = listOf(limit)) }

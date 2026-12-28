@@ -1,5 +1,9 @@
 package io.github.tomiroba.kalitka.ui
 
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,10 +21,12 @@ import androidx.compose.ui.unit.dp
 import io.github.tomiroba.kalitka.R
 import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.AppState
+import io.github.tomiroba.kalitka.core.QUICK_MIN
 import io.github.tomiroba.kalitka.core.Session
 import io.github.tomiroba.kalitka.core.SessionSetup
 import io.github.tomiroba.kalitka.core.phase
 import io.github.tomiroba.kalitka.data.Access
+import io.github.tomiroba.kalitka.guard.SessionTile
 import kotlinx.coroutines.delay
 
 @Composable
@@ -72,8 +78,29 @@ fun SessionScreen(state: AppState, access: Access, onPick: (Set<String>, (Set<St
             MainButton(stringResource(R.string.start_session), color = Palette.skyText, ink = Palette.skyInk, enabled = setup.apps.isNotEmpty() && access.ready) {
                 store.update { it.copy(session = Session(System.currentTimeMillis(), setup)) }
             }
+            if (!state.tileAdded) TileOffer()
         }
     } }
+}
+
+/** Offers the button for the notification shade until it is there. */
+@Composable
+private fun TileOffer() {
+    val context = LocalContext.current
+    val name = stringResource(R.string.quick_session)
+    Glass {
+        Text(name, style = Type.heading)
+        Text(stringResource(R.string.quick_text, QUICK_MIN), Modifier.padding(top = 4.dp), style = Type.small)
+        if (Build.VERSION.SDK_INT >= 33) QuietButton(stringResource(R.string.quick_add), flush, color = Palette.skyText) {
+            context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+                ComponentName(context, SessionTile::class.java), name,
+                Icon.createWithResource(context, R.drawable.ic_session), context.mainExecutor,
+            ) { result ->
+                if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
+                    context.app.store.update { it.copy(tileAdded = true) }
+            }
+        } else Text(stringResource(R.string.quick_manual), Modifier.padding(top = 10.dp), style = Type.small)
+    }
 }
 
 @Composable

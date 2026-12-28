@@ -1,5 +1,7 @@
 package io.github.tomiroba.kalitka.ui
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -32,8 +34,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
-        setContent { KalitkaTheme { Root() } }
+        if (savedInstanceState == null) follow(intent)
+        setContent { KalitkaTheme { Root(toSession) { toSession = false } } }
     }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); follow(intent) }
+
+    private var toSession by mutableStateOf(false)
+    private fun follow(intent: Intent) { if (intent.action == OPEN_SESSION) toSession = true }
 
     override fun onStart() { super.onStart(); visible = true }
     override fun onStop() {
@@ -43,7 +51,12 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    companion object { @Volatile var visible = false; private set }
+    companion object {
+        private const val OPEN_SESSION = "io.github.tomiroba.kalitka.SESSION"
+        @Volatile var visible = false; private set
+
+        fun sessionIntent(c: Context) = Intent(OPEN_SESSION, null, c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 }
 
 private enum class Tab(val label: Int, val icon: Int) {
@@ -53,7 +66,7 @@ private enum class Tab(val label: Int, val icon: Int) {
 }
 
 @Composable
-private fun Root() {
+private fun Root(toSession: Boolean, onSession: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val state by context.app.store.state.collectAsStateWithLifecycle()
     var access by remember { mutableStateOf(Access.of(context)) }
@@ -63,6 +76,8 @@ private fun Root() {
     var settings by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Rule?>(null) }
     var pickingFor by remember { mutableStateOf<Pair<Set<String>, (Set<String>) -> Unit>?>(null) }
+
+    LaunchedEffect(toSession) { if (toSession) { tab = Tab.SESSION; settings = false; editing = null; pickingFor = null; onSession() } }
 
     val dusk = tab == Tab.SESSION && !settings && editing == null && pickingFor == null
     SystemBars(darkIcons = Palette.current.light && !dusk)
