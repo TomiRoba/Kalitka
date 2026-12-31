@@ -45,17 +45,18 @@ import kotlin.math.sin
 /** What is written on the picture, prepared outside of drawing. */
 data class HeroText(val number: String, val caption: String)
 
-fun heroText(context: Context, left: Int?) = when {
+fun heroText(context: Context, left: Int?, opens: Boolean = false) = when {
     left == null -> HeroText("∞", context.getString(R.string.left_unlimited))
+    opens -> HeroText("$left", context.resources.getQuantityString(R.plurals.left_opens, left))
     left < 60 -> HeroText("$left", context.getString(R.string.left_minutes))
     else -> HeroText("%d:%02d".format(Locale.ROOT, left / 60, left % 60), context.getString(R.string.left_hours))
 }
 
 /** [spent] and [phase] are read while drawing only, so a moving picture costs no recomposition. */
 @Composable
-fun Hero(hero: HeroId, spent: () -> Float, left: Int?, modifier: Modifier = Modifier, phase: () -> Float = { 0.3f }) {
+fun Hero(hero: HeroId, spent: () -> Float, left: Int?, modifier: Modifier = Modifier, phase: () -> Float = { 0.3f }, opens: Boolean = false) {
     val context = LocalContext.current
-    val text = remember(left, context) { heroText(context, left) }
+    val text = remember(left, opens, context) { heroText(context, left, opens) }
     val colors = Palette.current
     Canvas(modifier) { drawHero(hero, spent(), text, colors, phase()) }
 }
@@ -65,7 +66,7 @@ fun heroBitmap(context: Context, hero: HeroId, budget: Budget, colors: Colors, s
     val image = ImageBitmap(side, side)
     val size = Size(side.toFloat(), side.toFloat())
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, GraphicsCanvas(image), size) {
-        drawHero(hero, budget.spent, heroText(context, budget.left), colors, 0.3f)
+        drawHero(hero, budget.spent, heroText(context, budget.left, budget.opens), colors, 0.3f)
     }
     return image.asAndroidBitmap()
 }

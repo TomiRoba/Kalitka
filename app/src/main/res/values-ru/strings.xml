@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Калитка</string>
     <string name="guard_description">Замечает, какое приложение ты открываешь, и закрывает калитку, когда лимит исчерпан. Калитка не видит содержимое экрана: ей доступно только имя открытого приложения.</string>
     <string name="dur_m">%d мин</string>
@@ -168,4 +168,19 @@
     <string name="quick_add">Добавить в шторку</string>
     <string name="quick_manual">Открой шторку, нажми карандаш и перетащи «Быстрая сессия» наверх.</string>
     <plurals name="times"><item quantity="one">%d раз</item><item quantity="few">%d раза</item><item quantity="many">%d раз</item><item quantity="other">%d раза</item></plurals>
+    <string name="kind_opens">Открытия в день</string>
+    <string name="opens_per_day">Открытий в день: %d</string>
+    <string name="opens_hint">Если вернуться в течение 30 секунд, это считается тем же открытием.</string>
+    <string name="opens_of">Открытий: %1$d из %2$d</string>
+    <string name="gate_opens">Открытия на сегодня закончились</string>
+    <string name="day_off">Выходной</string>
+    <string name="day_off_text">Один день в месяц без лимитов и закрытых часов. Выбирается заранее, хотя бы накануне.</string>
+    <string name="day_off_today">Сегодня выходной</string>
+    <string name="day_off_pick">Выбрать день</string>
+    <string name="day_was_off">Выходной, без лимитов</string>
+    <string name="seasons">Времена года</string>
+    <string name="seasons_text">Зимой снег, весной лепестки, осенью листья. Летом тема остаётся как есть.</string>
+    <plurals name="opens"><item quantity="one">%d открытие</item><item quantity="few">%d открытия</item><item quantity="many">%d открытий</item><item quantity="other">%d открытия</item></plurals>
+    <plurals name="left_opens" tools:ignore="ImpliedQuantity"><item quantity="one">открытие осталось</item><item quantity="few">открытия осталось</item><item quantity="many">открытий осталось</item><item quantity="other">открытия осталось</item></plurals>
+    <string name="day_off_cancel">Отменить</string>
 </resources>

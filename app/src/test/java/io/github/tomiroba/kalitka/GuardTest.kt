@@ -111,6 +111,20 @@ class GuardTest {
         assertEquals("SESSION", gateAfterOpening("feed"))
     }
 
+    @Test fun `openings used up`() {
+        val stats = shadowOf(app.getSystemService(UsageStatsManager::class.java))
+        val now = System.currentTimeMillis()
+        fun add(at: Long, type: Int) = stats.addEvent(
+            ShadowUsageStatsManager.EventBuilder.buildEvent().setPackage("feed").setClass("Main").setTimeStamp(at).setEventType(type).build(),
+        )
+        for (ago in listOf(150_000L, 100_000L, 50_000L)) { add(now - ago, UsageEvents.Event.ACTIVITY_RESUMED); add(now - ago + 5_000, UsageEvents.Event.ACTIVITY_PAUSED) }
+        add(now - 200, UsageEvents.Event.ACTIVITY_RESUMED)
+        app.store.update { AppState(rules = listOf(limit.copy(kind = RuleKind.OPENS, opens = 4))) }
+        assertEquals(null, gateAfterOpening("feed"))
+        app.store.update { AppState(rules = listOf(limit.copy(kind = RuleKind.OPENS, opens = 3))) }
+        assertEquals("OPENS", gateAfterOpening("feed"))
+    }
+
     @Test fun `limit reached`() {
         app.store.update { AppState(rules = listOf(limit)) }
         used("feed", 11)

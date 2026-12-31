@@ -3,9 +3,9 @@ package io.github.tomiroba.kalitka.core
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class RuleKind { LIMIT, SCHEDULE }
+enum class RuleKind { LIMIT, SCHEDULE, OPENS }
 
-/** A daily allowance shared by [apps], or a time window during which they stay closed. */
+/** A daily allowance of time or openings shared by [apps], or a time window during which they stay closed. */
 @Serializable
 data class Rule(
     val id: String,
@@ -13,6 +13,7 @@ data class Rule(
     val apps: Set<String> = emptySet(),
     val kind: RuleKind = RuleKind.LIMIT,
     val minutes: Int = 30,
+    val opens: Int = 5,
     /** ISO days, Monday = 1. */
     val days: Set<Int> = (1..7).toSet(),
     /** Minutes from midnight. A window with [from] > [to] runs past midnight. */
@@ -76,4 +77,7 @@ data class AppState(
     /** The epoch day on which the week's summary was closed. */
     val recapClosed: Long = 0,
     val tileAdded: Boolean = false,
+    /** Epoch days without limits, planned and recent. */
+    val daysOff: List<Long> = emptyList(),
+    val seasons: Boolean = true,
 )

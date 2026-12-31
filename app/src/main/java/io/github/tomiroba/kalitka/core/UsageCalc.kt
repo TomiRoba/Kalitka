@@ -29,6 +29,35 @@ fun intervals(events: List<UseEvent>, start: Long, end: Long): List<Interval> {
     return out
 }
 
+/** What was used on one day: time in ms and the number of openings, per app. */
+data class DayUse(val time: Map<String, Long> = emptyMap(), val opens: Map<String, Int> = emptyMap())
+
+fun List<Interval>.use(from: Long, to: Long) = DayUse(totals(from, to), opens(from, to))
+
+/** Coming back this soon continues the same opening. */
+private const val SAME_OPENING = 30_000L
+
+/** Anything shorter is a slip of the finger, or the gate closing at once. */
+private const val REAL_OPENING = 3_000L
+
+/** Openings per app inside [from, to). The one still going on at [to] counts from its first moment. */
+fun List<Interval>.opens(from: Long, to: Long): Map<String, Int> = buildMap {
+    for ((pkg, all) in this@opens.filter { it.to > from && it.from < to }.groupBy { it.pkg }) {
+        var count = 0
+        var spent = 0L
+        var last: Interval? = null
+        fun finish() { if (spent >= REAL_OPENING || (last != null && last!!.to >= to)) count++ }
+        for (i in all) {
+            val before = last
+            if (before != null && i.from - before.to >= SAME_OPENING) { finish(); spent = 0 }
+            spent += minOf(i.to, to) - maxOf(i.from, from)
+            last = i
+        }
+        finish()
+        if (count > 0) put(pkg, count)
+    }
+}
+
 /** Time per app inside [from, to). */
 fun List<Interval>.totals(from: Long, to: Long): Map<String, Long> = buildMap {
     for (i in this@totals) {

@@ -30,7 +30,10 @@ import androidx.compose.ui.unit.dp
 import io.github.tomiroba.kalitka.R
 import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.AppState
+import io.github.tomiroba.kalitka.core.DayUse
 import io.github.tomiroba.kalitka.core.LimitUse
+import io.github.tomiroba.kalitka.core.RuleKind
+import io.github.tomiroba.kalitka.core.isDayOff
 import io.github.tomiroba.kalitka.core.limits
 import io.github.tomiroba.kalitka.core.rulesOn
 import kotlinx.coroutines.delay
@@ -40,17 +43,17 @@ import java.time.format.DateTimeFormatter
 private const val OPEN_MS = 260
 
 /** One day of the week panel. [counted] are the apps with limits, or every app while there are no rules. */
-private class Day(val date: LocalDate, val counted: Map<String, Long>, val phone: Long, val limits: List<LimitUse>)
+private class Day(val date: LocalDate, val counted: Map<String, Long>, val phone: Long, val limits: List<LimitUse>, val off: Boolean)
 
 private fun minutes(ms: Long) = (ms / 60_000).toInt()
 
 /** Seven bars. A tap on one opens that day below, a second tap closes it. */
 @Composable
-fun WeekPanel(state: AppState, week: List<Pair<LocalDate, Map<String, Long>>>, counted: (Map<String, Long>) -> Map<String, Long>) {
+fun WeekPanel(state: AppState, week: List<Pair<LocalDate, DayUse>>, counted: (Map<String, Long>) -> Map<String, Long>) {
     val apps = LocalContext.current.app.apps
-    val days = remember(week, state.rules, state.pastRules) {
+    val days = remember(week, state.rules, state.pastRules, state.daysOff) {
         week.map { (date, usage) ->
-            Day(date, counted(usage), apps.opened(usage).values.sum(), limits(state.rulesOn(date.toEpochDay()), usage, date.dayOfWeek.value))
+            Day(date, counted(usage.time), apps.opened(usage.time).values.sum(), limits(state.rulesOn(date.toEpochDay()), usage, date.dayOfWeek.value), state.isDayOff(date))
         }
     }
     var picked by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -105,20 +108,21 @@ private fun Details(day: Day) = Column(Modifier.fillMaxWidth().padding(top = 18.
     }
 
     Text(stringResource(R.string.tab_rules), Modifier.padding(top = 20.dp), style = Type.small, color = Palette.muted)
-    if (day.limits.isEmpty()) Text(stringResource(R.string.day_no_limits), Modifier.padding(top = 6.dp))
+    if (day.limits.isEmpty()) Text(stringResource(if (day.off) R.string.day_was_off else R.string.day_no_limits), Modifier.padding(top = 6.dp))
     for (l in day.limits) Column(Modifier.padding(top = 10.dp)) {
+        val opens = l.rule.kind == RuleKind.OPENS
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(ruleTitle(l.rule), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when {
-                    l.over > 0 -> stringResource(R.string.limit_over, duration(l.over))
+                    l.over > 0 -> stringResource(R.string.limit_over, if (opens) "${l.over}" else duration(l.over))
                     l.left == 0 -> stringResource(R.string.limit_done)
-                    else -> stringResource(R.string.limit_left, duration(l.left))
+                    else -> stringResource(R.string.limit_left, if (opens) "${l.left}" else duration(l.left))
                 },
                 color = if (l.left == 0) Palette.clay else Palette.gold,
             )
         }
-        Text(stringResource(R.string.limit_of, duration(minutes(l.used)), duration(l.rule.minutes)), style = Type.small, color = Palette.muted)
+        Text(if (opens) stringResource(R.string.opens_of, l.used, l.rule.opens) else stringResource(R.string.limit_of, duration(minutes(l.used)), duration(l.rule.minutes)), style = Type.small, color = Palette.muted)
         Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.line)) {
             Box(Modifier.fillMaxWidth(l.spent).fillMaxHeight().background(if (l.left == 0) Palette.clay else Palette.gold))
         }

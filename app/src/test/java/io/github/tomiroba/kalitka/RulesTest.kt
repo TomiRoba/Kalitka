@@ -14,6 +14,7 @@ class RulesTest {
         evaluate(state, "a", now, ZoneOffset.UTC) { usedMin * 60_000L }
 
     private val limit = Rule("1", apps = setOf("a", "b"), minutes = 30)
+    private val friday = LocalDate.of(2026, 12, 25)
     private val night = Rule("2", apps = setOf("a"), kind = RuleKind.SCHEDULE, days = setOf(5))
 
     @Test fun limits() {
@@ -51,18 +52,18 @@ class RulesTest {
 
     @Test fun `budget follows the tightest limit`() {
         val s = AppState(rules = listOf(limit, limit.copy(id = "3", apps = setOf("c"), minutes = 100), night))
-        assertEquals(Budget(0f, null), budget(AppState(rules = listOf(night)), emptyMap(), 5))
-        assertEquals(Budget(0.5f, 15), budget(s, mapOf("a" to 10 * 60_000L, "b" to 5 * 60_000L, "c" to 20 * 60_000L), 5))
-        assertEquals(1, budget(s, mapOf("a" to 30 * 60_000L - 1), 5).left)
-        assertEquals(Budget(1f, 0), budget(s, mapOf("a" to 99 * 60_000L), 5))
+        assertEquals(Budget(0f, null), budget(AppState(rules = listOf(night)), DayUse(), friday))
+        assertEquals(Budget(0.5f, 15), budget(s, DayUse(mapOf("a" to 10 * 60_000L, "b" to 5 * 60_000L, "c" to 20 * 60_000L)), friday))
+        assertEquals(1, budget(s, DayUse(mapOf("a" to 30 * 60_000L - 1)), friday).left)
+        assertEquals(Budget(1f, 0), budget(s, DayUse(mapOf("a" to 99 * 60_000L)), friday))
     }
 
     @Test fun `a limit says what is left and what went over`() {
-        fun use(ms: Long) = limits(listOf(limit, night), mapOf("a" to ms, "c" to 1), 5).single()
+        fun use(ms: Long) = limits(listOf(limit, night), DayUse(mapOf("a" to ms, "c" to 1)), 5).single()
         assertEquals(listOf(20, 0), use(10 * 60_000L).run { listOf(left, over) })
         assertEquals(listOf(0, 0), use(30 * 60_000L).run { listOf(left, over) })
         assertEquals(listOf(0, 12), use(42 * 60_000L).run { listOf(left, over) })
-        assertTrue(limits(listOf(limit.copy(days = setOf(1)), limit.copy(enabled = false)), emptyMap(), 5).isEmpty())
+        assertTrue(limits(listOf(limit.copy(days = setOf(1)), limit.copy(enabled = false)), DayUse(), 5).isEmpty())
     }
 
     @Test fun `past days keep their rules`() {
@@ -101,6 +102,42 @@ class RulesTest {
         assertNull(quickSession(running, 24 * 60_000L))
         assertNotNull(quickSession(running, 25 * 60_000L))
         assertEquals(115 * 60_000L, Session(0, SessionSetup(setOf("x"), 25, 5, 4)).endsAt)
+    }
+
+    @Test fun openings() {
+        val s = AppState(rules = listOf(limit.copy(kind = RuleKind.OPENS, opens = 5)))
+        fun at(opened: Int) = evaluate(s, "a", ms(25, 12), ZoneOffset.UTC, { opened }) { 999 * 60_000L }
+        assertTrue(at(5) is Verdict.Allow)
+        assertEquals(Verdict.Block(Reason.OPENS), at(6))
+        assertEquals(Budget(0.6f, 2, true), budget(s, DayUse(opens = mapOf("a" to 2, "b" to 1)), friday))
+    }
+
+    @Test fun `what counts as an opening`() {
+        fun i(from: Int, to: Int) = Interval("a", from * 1000L, to * 1000L)
+        fun count(vararg all: Interval) = all.toList().opens(0, 1_000_000)["a"] ?: 0
+        assertEquals(2, count(i(0, 60), i(100, 160)))
+        assertEquals("back within half a minute", 1, count(i(0, 60), i(80, 160)))
+        assertEquals("the gate closed at once", 1, count(i(0, 60), i(100, 101)))
+        assertEquals("open right now", 2, count(i(0, 60), i(999, 1000)))
+    }
+
+    @Test fun `one planned day off a month`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val s = AppState(rules = listOf(limit, night))
+        assertEquals("not today", s, s.planDayOff(today, today))
+        assertEquals("not that far", s, s.planDayOff(LocalDate.of(2027, 2, 1), today))
+        val planned = s.planDayOff(LocalDate.of(2026, 12, 24), today).planDayOff(friday, today).planDayOff(LocalDate.of(2027, 1, 5), today)
+        assertEquals(listOf(friday, LocalDate.of(2027, 1, 5)).map { it.toEpochDay() }, planned.daysOff)
+        // Friday comes: everything is open, and December has no other day to give.
+        assertTrue(check(planned, ms(25, 23), 99) is Verdict.Allow)
+        assertEquals(Verdict.Block(Reason.LIMIT), check(planned, ms(26, 12), 99))
+        assertEquals(Budget(0f, null), budget(planned, DayUse(mapOf("a" to 99 * 60_000L)), friday))
+        assertEquals(planned, planned.planDayOff(LocalDate.of(2026, 12, 30), friday))
+        assertEquals(planned, planned.cancelDayOff(friday.toEpochDay(), friday))
+        assertEquals(1, planned.cancelDayOff(LocalDate.of(2027, 1, 5).toEpochDay(), friday).daysOff.size)
+        // A session still holds.
+        val busy = planned.copy(session = Session(ms(25, 12), SessionSetup(setOf("a"))))
+        assertEquals(Verdict.Block(Reason.SESSION), check(busy, ms(25, 12, 10)))
     }
 
     @Test fun usage() {

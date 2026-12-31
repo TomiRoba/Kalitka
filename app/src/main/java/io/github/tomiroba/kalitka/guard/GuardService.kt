@@ -67,6 +67,7 @@ class GuardService : AccessibilityService() {
         if (!getSystemService(PowerManager::class.java).isInteractive) return
         watch = scope.launch {
             var confirm = verify
+            var first = true
             while (true) {
                 if (confirm) withContext(Dispatchers.IO) { app.usage.inFront() }?.let { front = it }
                 val pkg = front ?: return@launch
@@ -74,16 +75,18 @@ class GuardService : AccessibilityService() {
                 val now = System.currentTimeMillis()
                 val verdict = withContext(Dispatchers.IO) {
                     val today by lazy { app.usage.today(now) }
-                    evaluate(app.store.state.value, pkg, now) { apps -> apps.sumOf { today[it] ?: 0L } }
+                    evaluate(app.store.state.value, pkg, now, openedToday = { apps -> apps.sumOf { today.opens[it] ?: 0 } }) { apps -> apps.sumOf { today.time[it] ?: 0L } }
                 }
                 when (verdict) {
                     is Verdict.Block -> {
                         startActivity(GateActivity.intent(this@GuardService, pkg, verdict.reason))
                         return@launch
                     }
-                    is Verdict.Allow -> delay((verdict.recheckIn ?: return@launch).coerceIn(500, 60_000))
+                    // Android may record an opening a moment late, so look again soon after the first check.
+                    is Verdict.Allow -> delay((verdict.recheckIn ?: return@launch).coerceIn(500, if (first) 1_500 else 60_000))
                 }
                 confirm = true
+                first = false
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.ThemeId
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
@@ -75,7 +76,18 @@ fun Backdrop(sky: Boolean = false) {
     val state by LocalContext.current.app.store.state.collectAsStateWithLifecycle()
     val phase = rememberPhase()
     val colors = Palette.current
-    Canvas(Modifier.fillMaxSize()) { drawScene(state.theme, colors, phase(), sky) }
+    val season = if (state.seasons) seasonOf(LocalDate.now()) else null
+    Canvas(Modifier.fillMaxSize()) { drawScene(state.theme, colors, phase(), sky, season) }
+}
+
+/** In summer every theme keeps its own air: fireflies, bubbles, petals. */
+enum class Season { WINTER, SPRING, AUTUMN }
+
+fun seasonOf(day: LocalDate): Season? = when (day.monthValue) {
+    12, 1, 2 -> Season.WINTER
+    in 3..5 -> Season.SPRING
+    in 9..11 -> Season.AUTUMN
+    else -> null
 }
 
 /** Below this charge the background stands still. */
@@ -95,9 +107,10 @@ private fun batteryLow(context: Context): Boolean {
 
 /**
  * One frame of the scene. [t] runs from 0 to 1 and everything makes a whole number of turns
- * in that time, so the last frame flows into the first.
+ * in that time, so the last frame flows into the first. What a [season] brings replaces whatever
+ * drifts in the theme; stars and sparks stay.
  */
-fun DrawScope.drawScene(theme: ThemeId, c: Colors, t: Float, sky: Boolean) {
+fun DrawScope.drawScene(theme: ThemeId, c: Colors, t: Float, sky: Boolean, season: Season? = null) {
     if (sky) drawRect(Brush.verticalGradient(c.dusk)) else drawRect(c.ground)
     if (sky) {
         wave(c.dusk[2].copy(alpha = 0.35f), 0.80f, 0.035f, 1, 1, t, 0.1f)
@@ -106,11 +119,11 @@ fun DrawScope.drawScene(theme: ThemeId, c: Colors, t: Float, sky: Boolean) {
     when (theme) {
         ThemeId.FOREST -> {
             if (!sky) { firs(c.moss.copy(alpha = 0.22f), 0.13f, 7, t, 3); firs(c.moss.copy(alpha = 0.32f), 0.08f, 11, t, 40) }
-            fireflies(c.gold, t)
+            if (season == null) fireflies(c.gold, t)
         }
         ThemeId.LAVENDER -> {
             if (!sky) { wave(c.moss.copy(alpha = 0.22f), 0.88f, 0.02f, 1, 1, t, 0f); wave(c.moss.copy(alpha = 0.3f), 0.94f, 0.015f, 2, -1, t, 0.4f) }
-            petals(if (sky) Palette.skyText else c.sage, t, 18)
+            if (season == null) petals(if (sky) Palette.skyText else c.sage, t, 18)
         }
         ThemeId.SEA -> {
             if (!sky) {
@@ -118,7 +131,7 @@ fun DrawScope.drawScene(theme: ThemeId, c: Colors, t: Float, sky: Boolean) {
                 wave(c.moss.copy(alpha = 0.35f), 0.89f, 0.010f, 2, -4, t, 0.3f)
                 wave(c.sage.copy(alpha = 0.14f), 0.94f, 0.008f, 2, 6, t, 0.6f)
             }
-            bubbles(if (sky) Palette.skyText else c.sage, t)
+            if (season == null) bubbles(if (sky) Palette.skyText else c.sage, t)
         }
         ThemeId.EMBER -> {
             if (!sky) {
@@ -130,8 +143,19 @@ fun DrawScope.drawScene(theme: ThemeId, c: Colors, t: Float, sky: Boolean) {
         ThemeId.NIGHT -> { stars(Palette.skyText, t); meteor(t, 0.18f, 0.75f, 0.10f); meteor(t, 0.68f, 0.40f, 0.28f) }
         ThemeId.PAPER -> {
             if (!sky) { wave(c.moss.copy(alpha = 0.16f), 0.87f, 0.02f, 1, 1, t, 0.2f); wave(c.moss.copy(alpha = 0.2f), 0.93f, 0.015f, 1, -1, t, 0.7f) }
-            petals(if (sky) Palette.skyText else c.sage, t, 13)
+            if (season == null) petals(if (sky) Palette.skyText else c.sage, t, 13)
         }
+    }
+    val pale = c.light && !sky
+    when (season) {
+        Season.WINTER -> {
+            val snow = if (pale) Color(0xFF8AA3B5) else Palette.skyText
+            if (!sky) wave(snow.copy(alpha = 0.10f), 0.965f, 0.008f, 1, 1, t, 0.35f)
+            snow(snow, t)
+        }
+        Season.SPRING -> petals(if (pale) Color(0xFFCF7E97) else Color(0xFFF4BFCC), t, 18)
+        Season.AUTUMN -> leaves(listOf(c.gold, c.clay, if (pale) c.moss else c.gold), t)
+        null -> Unit
     }
 }
 
@@ -196,6 +220,38 @@ private fun DrawScope.petals(color: Color, t: Float, count: Int) {
         val wide = long * (0.22f + 0.2f * (1 + turn(3 + i % 3, t, dice(i, 5))) / 2)
         rotate(360f * (dice(i, 6) + (1 + i % 2) * t), at) {
             drawOval(color.copy(alpha = 0.42f * fade(p)), Offset(at.x - long / 2, at.y - wide / 2), Size(long, wide))
+        }
+    }
+}
+
+private fun DrawScope.snow(color: Color, t: Float) {
+    for (i in 0 until 46) {
+        // Near flakes are larger and fall faster.
+        val near = i % 3
+        val p = frac(dice(i, 1) + (1 + near) * t)
+        val x = dice(i, 2) + (0.015f + 0.012f * near) * turn(2 + i % 4, t, dice(i, 3))
+        val at = Offset(x * size.width, (p * 1.06f - 0.03f) * size.height)
+        drawCircle(color.copy(alpha = (0.28f + 0.14f * near) * fade(p)), (1.1f + 0.7f * near + 0.6f * dice(i, 4)).dp.toPx(), at)
+    }
+}
+
+private fun DrawScope.leaves(colors: List<Color>, t: Float) {
+    for (i in 0 until 15) {
+        val p = frac(dice(i, 1) + (1 + i % 2) * t)
+        val x = dice(i, 2) + 0.10f * (p - 0.5f) + 0.07f * turn(2 + i % 3, t, dice(i, 3))
+        val at = Offset(x * size.width, (p * 1.1f - 0.05f) * size.height)
+        val long = (13 + 9 * dice(i, 4)).dp.toPx()
+        val wide = long * (0.3f + 0.25f * (1 + turn(3 + i % 3, t, dice(i, 5))) / 2)
+        val color = colors[i % colors.size].copy(alpha = 0.7f * fade(p))
+        // A leaf rocks from side to side while it slowly turns over.
+        rotate(360f * (dice(i, 6) + t) + 35f * turn(3 + i % 2, t, dice(i, 7)), at) {
+            val blade = Path().apply {
+                moveTo(at.x - long / 2, at.y)
+                quadraticTo(at.x - long * 0.1f, at.y - wide, at.x + long / 2, at.y)
+                quadraticTo(at.x - long * 0.1f, at.y + wide, at.x - long / 2, at.y)
+            }
+            drawPath(blade, color)
+            drawLine(color, at - Offset(long * 0.72f, 0f), at + Offset(long * 0.3f, 0f), 1.dp.toPx(), StrokeCap.Round)
         }
     }
 }

@@ -73,7 +73,25 @@ class ScreenshotTest {
     }
 
     @Test fun today() = shot("today") { TodayScreen(AppState(), Access(false, false, false), {}, {}) }
-    @Test fun rules() = shot("rules") { RulesScreen(AppState(rules = listOf(rule, night)), {}) }
+    @Test fun rules() = shot("rules") { RulesScreen(AppState(rules = listOf(rule, night)), onEdit = {}) }
+    @Test fun openings() = shot("editor_opens") { RuleEditor(rule.copy(kind = RuleKind.OPENS), false, { _, _ -> }, {}) }
+    @Test fun hero() = shot("hero_opens") { Hero(HeroId.WATER, { 0.4f }, 3, Modifier.fillMaxSize(), opens = true) }
+
+    @Test fun dayOff() {
+        val today = LocalDate.of(2026, 12, 20)
+        app.store.update { it.copy(rules = listOf(rule.copy(kind = RuleKind.OPENS))) }
+        compose.setContent {
+            val state by app.store.state.collectAsState()
+            KalitkaTheme { Box(Modifier.fillMaxSize()) { Backdrop(); RulesScreen(state, today) {} } }
+        }
+        compose.onNodeWithText("Выбрать день").performClick()
+        save("day_off_pick")
+        compose.onAllNodesWithText("26")[0].performClick()
+        compose.onNodeWithText("Суббота, 26 декабря").assertExists()
+        assertEquals(listOf(LocalDate.of(2026, 12, 26).toEpochDay()), app.store.state.value.daysOff)
+        save("day_off")
+    }
+
     @Test fun editor() = shot("editor") { RuleEditor(rule, false, { _, _ -> }, {}) }
     @Test fun setup() = shot("setup", true) { SessionScreen(AppState(setup = SessionSetup(rule.apps)), all) { _, _ -> } }
     @Test fun settings() = shot("settings") { SettingsScreen(AppState(), all) {} }
@@ -87,7 +105,7 @@ class ScreenshotTest {
     @Test fun lavender() = themed(ThemeId.LAVENDER)
     @Test fun ember() = themed(ThemeId.EMBER)
     @Test fun paper() = themed(ThemeId.PAPER)
-    @Test fun paperRules() { app.setTheme(ThemeId.PAPER); shot("paper_rules") { RulesScreen(AppState(rules = listOf(rule, night)), {}) } }
+    @Test fun paperRules() { app.setTheme(ThemeId.PAPER); shot("paper_rules") { RulesScreen(AppState(rules = listOf(rule, night)), onEdit = {}) } }
     @Test fun paperGate() { app.setTheme(ThemeId.PAPER); gate("paper_gate", "Посмотреть адрес на вечер") }
     @Test fun paperSession() { app.setTheme(ThemeId.PAPER); shot("paper_setup", true) { SessionScreen(AppState(setup = SessionSetup(rule.apps)), all) { _, _ -> } } }
 
@@ -176,7 +194,7 @@ class ScreenshotTest {
 
     /** Inflates the real RemoteViews at the size of a home screen cell. */
     @Test fun widgets() {
-        val usage = mapOf("com.instagram.android" to 74 * 60_000L, "com.zhiliaoapp.musically" to 41 * 60_000L, "com.google.android.youtube" to 27 * 60_000L)
+        val usage = DayUse(mapOf("com.instagram.android" to 74 * 60_000L, "com.zhiliaoapp.musically" to 41 * 60_000L, "com.google.android.youtube" to 27 * 60_000L))
         for (theme in ThemeId.entries) for ((name, layout, w) in listOf(Triple("small", R.layout.widget_small, 160), Triple("wide", R.layout.widget_wide, 330))) {
             app.setTheme(theme)
             app.store.update { it.copy(rules = listOf(rule.copy(minutes = 200)), hero = HeroId.entries[theme.ordinal % 3]) }

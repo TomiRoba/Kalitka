@@ -181,24 +181,9 @@ private fun Appearance(state: AppState) {
             }
         }
     }
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(stringResource(R.string.icon_theme))
-                Text(stringResource(R.string.icon_theme_text), style = Type.small, color = Palette.muted)
-            }
-            Switch(state.iconFollowsTheme, { on -> app.store.update { it.copy(iconFollowsTheme = on) } }, colors = switchColors())
-        }
-    }
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(stringResource(R.string.live))
-                Text(stringResource(R.string.live_text), style = Type.small, color = Palette.muted)
-            }
-            Switch(state.liveBackground, { on -> app.store.update { it.copy(liveBackground = on) } }, colors = switchColors())
-        }
-    }
+    Toggle(R.string.icon_theme, R.string.icon_theme_text, state.iconFollowsTheme) { on -> app.store.update { it.copy(iconFollowsTheme = on) } }
+    Toggle(R.string.seasons, R.string.seasons_text, state.seasons) { on -> app.store.update { it.copy(seasons = on) } }
+    Toggle(R.string.live, R.string.live_text, state.liveBackground) { on -> app.store.update { it.copy(liveBackground = on) } }
     Panel {
         val manager = AppWidgetManager.getInstance(context)
         Text(stringResource(R.string.widget_name))
@@ -206,6 +191,17 @@ private fun Appearance(state: AppState) {
         if (manager.isRequestPinAppWidgetSupported) QuietButton(stringResource(R.string.widget_add), flush, color = Palette.sage) {
             manager.requestPinAppWidget(ComponentName(context, TodayWidget::class.java), null, null)
         } else Text(stringResource(R.string.widget_manual), Modifier.padding(top = 10.dp), style = Type.small)
+    }
+}
+
+@Composable
+private fun Toggle(title: Int, text: Int, on: Boolean, onChange: (Boolean) -> Unit) = Panel {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(title))
+            Text(stringResource(text), style = Type.small, color = Palette.muted)
+        }
+        Switch(on, onChange, colors = switchColors())
     }
 }
 

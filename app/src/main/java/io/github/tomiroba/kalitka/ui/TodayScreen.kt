@@ -22,7 +22,9 @@ import io.github.tomiroba.kalitka.R
 import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.AppState
 import io.github.tomiroba.kalitka.core.DayTotal
+import io.github.tomiroba.kalitka.core.DayUse
 import io.github.tomiroba.kalitka.core.budget
+import io.github.tomiroba.kalitka.core.isDayOff
 import io.github.tomiroba.kalitka.core.recap
 import io.github.tomiroba.kalitka.core.recapDue
 import io.github.tomiroba.kalitka.data.Access
@@ -37,17 +39,17 @@ fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRu
     val app = LocalContext.current.app
     val owner = LocalLifecycleOwner.current
     val guarded = remember(state.rules) { state.rules.flatMap { it.apps }.toSet() }
-    val week by produceState<List<Pair<LocalDate, Map<String, Long>>>?>(null, access.usage) {
+    val week by produceState<List<Pair<LocalDate, DayUse>>?>(null, access.usage) {
         if (access.usage) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) { value = withContext(Dispatchers.IO) { app.usage.week() }; delay(60_000) }
         }
     }
     // With no rules yet, show everything the user opens by hand.
     val counted = { usage: Map<String, Long> -> if (guarded.isEmpty()) app.apps.opened(usage) else usage.filterKeys { it in guarded } }
-    val today = remember(week, guarded) { week?.last()?.second?.let(counted).orEmpty() }
-    val phone = remember(week) { week?.last()?.second?.let(app.apps::opened)?.values?.sum() ?: 0L }
+    val today = remember(week, guarded) { week?.last()?.second?.time?.let(counted).orEmpty() }
+    val phone = remember(week) { week?.last()?.second?.time?.let(app.apps::opened)?.values?.sum() ?: 0L }
     // The picture shows the limit closest to running out. On entering, the day so far plays out in a moment.
-    val budget = budget(state, today, day.dayOfWeek.value)
+    val budget = budget(state, week?.last()?.second ?: DayUse(), day)
     val spent = animateFloatAsState(budget.spent, tween(800), label = "spent")
     val entrance = rememberEntrance(1800)
 
@@ -61,17 +63,18 @@ fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRu
         }
         if (!access.ready) { Permissions(access, Modifier.padding(top = 8.dp)); Spacer(Modifier.height(16.dp)) }
         Spacer(Modifier.height(12.dp))
-        Hero(state.hero, { spent.value * easeInOut(entrance()) }, budget.left, Modifier.size(232.dp), rememberPhase())
+        Hero(state.hero, { spent.value * easeInOut(entrance()) }, budget.left, Modifier.size(232.dp), rememberPhase(), budget.opens)
         Spacer(Modifier.height(22.dp))
         Text(duration((today.values.sum() / 60_000).toInt()), style = Type.huge)
         Text(stringResource(if (guarded.isEmpty()) R.string.total_all else R.string.total_guarded), style = Type.small, color = Palette.muted, textAlign = TextAlign.Center)
         if (guarded.isNotEmpty()) Text(stringResource(R.string.total_phone, duration((phone / 60_000).toInt())), Modifier.padding(top = 2.dp), style = Type.small, color = Palette.muted)
+        if (state.isDayOff(day)) Text(stringResource(R.string.day_off_today), Modifier.padding(top = 6.dp), style = Type.small, color = Palette.gold)
         Spacer(Modifier.height(28.dp))
 
         week?.takeIf { recapDue(day, state.recapClosed) }?.let { days ->
             val recap = remember(days, guarded, state.log) {
                 val start = days.first().first.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                recap(days.map { (date, usage) -> DayTotal(date, counted(usage).values.sum(), app.apps.opened(usage).values.sum()) }, state.log.filter { it.at >= start })
+                recap(days.map { (date, usage) -> DayTotal(date, counted(usage.time).values.sum(), app.apps.opened(usage.time).values.sum()) }, state.log.filter { it.at >= start })
             }
             if (recap != null) { RecapCard(recap) { app.store.update { it.copy(recapClosed = day.toEpochDay()) } }; Spacer(Modifier.height(28.dp)) }
         }
@@ -88,7 +91,7 @@ fun TodayScreen(state: AppState, access: Access, onSettings: () -> Unit, onAddRu
         if (today.any { it.value >= 60_000 }) { AppBars(today); Spacer(Modifier.height(28.dp)) }
 
         week?.let { days ->
-            if (days.count { counted(it.second).isNotEmpty() } > 1) { WeekPanel(state, days, counted); Spacer(Modifier.height(14.dp)) }
+            if (days.count { counted(it.second.time).isNotEmpty() } > 1) { WeekPanel(state, days, counted); Spacer(Modifier.height(14.dp)) }
         }
 
         val log = remember(state.log) { state.log.takeLast(8).reversed() }

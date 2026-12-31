@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import io.github.tomiroba.kalitka.App
 import io.github.tomiroba.kalitka.R
 import io.github.tomiroba.kalitka.app
+import io.github.tomiroba.kalitka.core.DayUse
 import io.github.tomiroba.kalitka.core.budget
 import io.github.tomiroba.kalitka.data.Access
 import io.github.tomiroba.kalitka.ui.MainActivity
@@ -63,11 +64,11 @@ class TodayWidget : AppWidgetProvider() {
         }
 
         /** [usage] is null when Android has not granted usage access. */
-        fun views(app: App, usage: Map<String, Long>?, layout: Int): RemoteViews {
+        fun views(app: App, usage: DayUse?, layout: Int): RemoteViews {
             val state = app.store.state.value
             val c = colorsOf(state.theme)
-            val opened = usage?.let(app.apps::opened).orEmpty()
-            val budget = budget(state, usage.orEmpty(), LocalDate.now().dayOfWeek.value)
+            val opened = usage?.time?.let(app.apps::opened).orEmpty()
+            val budget = budget(state, usage ?: DayUse(), LocalDate.now())
             return RemoteViews(app.packageName, layout).apply {
                 setInt(R.id.card, "setColorFilter", c.raised.toArgb())
                 setImageViewBitmap(R.id.gate, heroBitmap(app, state.hero, budget, c, 300))

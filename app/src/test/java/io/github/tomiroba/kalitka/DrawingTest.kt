@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.tomiroba.kalitka.core.*
 import io.github.tomiroba.kalitka.ui.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,18 +28,21 @@ import kotlin.math.abs
 class DrawingTest {
     private val app get() = ApplicationProvider.getApplicationContext<App>()
 
-    private fun frame(theme: ThemeId, t: Float, sky: Boolean): Bitmap {
+    private fun frame(theme: ThemeId, t: Float, sky: Boolean, season: Season? = null): Bitmap {
         val image = ImageBitmap(400, 860)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(400f, 860f)) { drawScene(theme, colorsOf(theme), t, sky) }
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(400f, 860f)) { drawScene(theme, colorsOf(theme), t, sky, season) }
         return image.asAndroidBitmap()
     }
 
     private fun difference(a: Bitmap, b: Bitmap): Pair<Int, Int> {
         var changed = 0
         var most = 0
-        for (y in 0 until a.height) for (x in 0 until a.width) {
-            val p = a.getPixel(x, y)
-            val q = b.getPixel(x, y)
+        fun pixels(of: Bitmap) = IntArray(of.width * of.height).also { of.getPixels(it, 0, of.width, 0, 0, of.width, of.height) }
+        val one = pixels(a)
+        val two = pixels(b)
+        for (i in one.indices) {
+            val p = one[i]
+            val q = two[i]
             val d = maxOf(abs((p shr 16 and 255) - (q shr 16 and 255)), abs((p shr 8 and 255) - (q shr 8 and 255)), abs((p and 255) - (q and 255)))
             if (d > 2) changed++
             most = maxOf(most, d)
@@ -56,6 +60,20 @@ class DrawingTest {
             for (i in 0..2) File("build/screens/scene_${theme.ordinal}_${if (sky) "sky" else "app"}_$i.png").apply { parentFile!!.mkdirs() }
                 .outputStream().use { frame(theme, 0.19f + i * 0.03f, sky).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    @Test fun `seasons move and loop without a seam`() {
+        assertEquals(listOf(Season.WINTER, Season.SPRING, null, Season.AUTUMN, Season.WINTER), listOf(2, 3, 8, 11, 12).map { seasonOf(java.time.LocalDate.of(2026, it, 1)) })
+        val themes = listOf(ThemeId.FOREST, ThemeId.PAPER, ThemeId.NIGHT)
+        val sheet = Bitmap.createBitmap(9 * 400, 860, Bitmap.Config.ARGB_8888)
+        for (season in Season.entries) for ((i, theme) in themes.withIndex()) {
+            val start = frame(theme, 0f, false, season)
+            assertTrue("$season moves", difference(start, frame(theme, 0.05f, false, season)).first > 50)
+            val (pixels, most) = difference(start, frame(theme, 1f, false, season))
+            assertTrue("$season seam on $theme: $pixels pixels, up to $most", most <= 12 && pixels < 50)
+            android.graphics.Canvas(sheet).drawBitmap(frame(theme, 0.23f, false, season), (season.ordinal * 3 + i) * 400f, 0f, null)
+        }
+        File("build/screens/seasons.png").apply { parentFile!!.mkdirs() }.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Frames of the entrance, the sun going down and the gate opening, one theme per row. */

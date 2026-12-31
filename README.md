@@ -27,13 +27,15 @@ and to get through you have to say why.
 
 ## ✨ Features
 
-- ⏳ **Limits**: a daily allowance for one app or shared by several, on the days you choose.
+- ⏳ **Limits**: a daily allowance of time or openings for one app or shared by several, on the days you choose.
 - 🌙 **Closed hours**, including overnight.
+- 🌿 **A day off**: one day a month without limits, planned at least a day ahead.
 - 🎯 **Focus sessions**, regular or Pomodoro, and a quick one from the notification shade.
 - 🚪 **A gatekeeper** who asks why you need the app, then gives a short pass or refuses.
 - 📊 **Statistics**: today, any day of the past week, and a short summary on Sundays.
 - 📱 **A widget** with the time on the phone today.
 - 🕯️ **Six themes**, and a candle, an eclipse or water that shows the time left. The launcher icon follows the theme.
+- ❄️ **Seasons** in the background: snow, petals and falling leaves.
 - 🌍 English and Russian.
 - ✋ No servers, no accounts, no ads, no telemetry.
 - 📖 Free and open source.

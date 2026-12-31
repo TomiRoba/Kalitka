@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.tomiroba.kalitka.R
@@ -17,9 +18,11 @@ import io.github.tomiroba.kalitka.app
 import io.github.tomiroba.kalitka.core.AppState
 import io.github.tomiroba.kalitka.core.Rule
 import io.github.tomiroba.kalitka.core.RuleKind
+import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @Composable
-fun RulesScreen(state: AppState, onEdit: (Rule) -> Unit) {
+fun RulesScreen(state: AppState, today: LocalDate = LocalDate.now(), onEdit: (Rule) -> Unit) {
     val app = LocalContext.current.app
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text(stringResource(R.string.tab_rules), Modifier.padding(top = 20.dp, bottom = 16.dp), style = Type.title)
@@ -31,7 +34,11 @@ fun RulesScreen(state: AppState, onEdit: (Rule) -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(ruleTitle(r), style = Type.heading)
                             Text(
-                                (if (r.kind == RuleKind.LIMIT) stringResource(R.string.per_day, duration(r.minutes)) else "${clock(r.from)} – ${clock(r.to)}") + " · " + daysText(r.days),
+                                when (r.kind) {
+                                    RuleKind.LIMIT -> stringResource(R.string.per_day, duration(r.minutes))
+                                    RuleKind.OPENS -> stringResource(R.string.opens_per_day, r.opens)
+                                    RuleKind.SCHEDULE -> "${clock(r.from)} – ${clock(r.to)}"
+                                } + " · " + daysText(r.days),
                                 Modifier.padding(top = 2.dp, bottom = 12.dp), style = Type.small, color = Palette.muted,
                             )
                             IconRow(r.apps)
@@ -40,6 +47,7 @@ fun RulesScreen(state: AppState, onEdit: (Rule) -> Unit) {
                     }
                 }
             }
+            if (state.rules.isNotEmpty()) item { DayOffPanel(state, today) }
         }
         MainButton(stringResource(R.string.add_rule), Modifier.padding(vertical = 12.dp)) { onEdit(newRule()) }
     }
@@ -72,8 +80,9 @@ fun RuleEditor(initial: Rule, isNew: Boolean, onPick: (Set<String>, (Set<String>
                 Spacer(Modifier.height(12.dp))
                 if (r.apps.isEmpty()) Text(stringResource(R.string.pick_apps), color = Palette.sage) else IconRow(r.apps, 36.dp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice(stringResource(R.string.kind_limit), r.kind == RuleKind.LIMIT) { r = r.copy(kind = RuleKind.LIMIT) }
+                Choice(stringResource(R.string.kind_opens), r.kind == RuleKind.OPENS) { r = r.copy(kind = RuleKind.OPENS) }
                 Choice(stringResource(R.string.kind_schedule), r.kind == RuleKind.SCHEDULE) { r = r.copy(kind = RuleKind.SCHEDULE) }
             }
             if (r.kind == RuleKind.LIMIT) Panel {
@@ -83,6 +92,14 @@ fun RuleEditor(initial: Rule, isNew: Boolean, onPick: (Set<String>, (Set<String>
                     r.minutes.toFloat(), { r = r.copy(minutes = (it / 5).toInt() * 5) }, valueRange = 5f..240f,
                     colors = SliderDefaults.colors(thumbColor = Palette.sage, activeTrackColor = Palette.sage, inactiveTrackColor = Palette.line),
                 )
+            } else if (r.kind == RuleKind.OPENS) Panel {
+                Text(stringResource(R.string.limit_hint), style = Type.small, color = Palette.muted)
+                Text(pluralStringResource(R.plurals.opens, r.opens, r.opens), Modifier.padding(vertical = 6.dp), style = Type.title)
+                Slider(
+                    r.opens.toFloat(), { r = r.copy(opens = it.roundToInt()) }, valueRange = 1f..30f,
+                    colors = SliderDefaults.colors(thumbColor = Palette.sage, activeTrackColor = Palette.sage, inactiveTrackColor = Palette.line),
+                )
+                Text(stringResource(R.string.opens_hint), style = Type.small, color = Palette.muted)
             } else Panel {
                 Text(stringResource(R.string.schedule_hint), style = Type.small, color = Palette.muted)
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

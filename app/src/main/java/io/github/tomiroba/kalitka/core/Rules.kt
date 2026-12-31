@@ -1,10 +1,11 @@
 package io.github.tomiroba.kalitka.core
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-enum class Reason { LIMIT, SCHEDULE, SESSION }
+enum class Reason { LIMIT, SCHEDULE, SESSION, OPENS }
 
 sealed interface Verdict {
     data class Block(val reason: Reason) : Verdict
@@ -58,34 +59,37 @@ fun Rule.windowEnd(at: ZonedDateTime): ZonedDateTime? {
     }
 }
 
-/** How a daily limit was used, with [used] in ms. */
+/** How a daily limit was used: [used] is in ms or, for [RuleKind.OPENS], a number of openings. */
 data class LimitUse(val rule: Rule, val used: Long) {
-    private val whole get() = rule.minutes * MIN
+    private val unit get() = if (rule.kind == RuleKind.OPENS) 1 else MIN
+    private val whole get() = if (rule.kind == RuleKind.OPENS) rule.opens.toLong() else rule.minutes * MIN
 
     /** From 0 to 1. */
     val spent get() = (used / whole.toFloat()).coerceIn(0f, 1f)
 
-    /** Minutes, rounded up: 0 appears only when the gate is really closed. */
-    val left get() = (((whole - used).coerceAtLeast(0) + MIN - 1) / MIN).toInt()
+    /** Minutes or openings. Minutes are rounded up: 0 appears only when the gate is really closed. */
+    val left get() = (((whole - used).coerceAtLeast(0) + unit - 1) / unit).toInt()
 
-    /** Full minutes beyond the limit, spent on passes. */
-    val over get() = ((used - whole).coerceAtLeast(0) / MIN).toInt()
+    /** Full minutes or openings beyond the limit, spent on passes. */
+    val over get() = ((used - whole).coerceAtLeast(0) / unit).toInt()
 }
 
-/** The limits of a day and the time used from them. */
-fun limits(rules: List<Rule>, usage: Map<String, Long>, weekday: Int): List<LimitUse> =
-    rules.filter { it.enabled && it.kind == RuleKind.LIMIT && weekday in it.days && it.minutes > 0 }
-        .map { r -> LimitUse(r, r.apps.sumOf { usage[it] ?: 0L }) }
+/** The daily limits that hold on [weekday] and what was used from them. */
+fun limits(rules: List<Rule>, use: DayUse, weekday: Int): List<LimitUse> =
+    rules.filter { it.enabled && it.kind != RuleKind.SCHEDULE && weekday in it.days }.map { r ->
+        LimitUse(r, if (r.kind == RuleKind.OPENS) r.apps.sumOf { use.opens[it] ?: 0 }.toLong() else r.apps.sumOf { use.time[it] ?: 0L })
+    }
 
-/** [spent] goes from 0 to 1. [left] is in minutes, null when there is no limit today. */
-data class Budget(val spent: Float, val left: Int?)
+/** [spent] goes from 0 to 1. [left] is in minutes or, with [opens], in openings; null when there is no limit today. */
+data class Budget(val spent: Float, val left: Int?, val opens: Boolean = false)
 
-/** The state of today's most used-up limit. */
-fun budget(state: AppState, today: Map<String, Long>, weekday: Int): Budget =
-    limits(state.rules, today, weekday).maxByOrNull { it.spent }?.let { Budget(it.spent, it.left) } ?: Budget(0f, null)
+/** The state of the most used-up limit of [day]. */
+fun budget(state: AppState, use: DayUse, day: LocalDate): Budget =
+    limits(state.rulesOn(day.toEpochDay()), use, day.dayOfWeek.value).maxByOrNull { it.spent }
+        ?.let { Budget(it.spent, it.left, it.rule.kind == RuleKind.OPENS) } ?: Budget(0f, null)
 
-/** The rules as they stood at the end of [day], so that changing a limit does not rewrite the week. */
-fun AppState.rulesOn(day: Long): List<Rule> = pastRules.filter { it.until >= day }.minByOrNull { it.until }?.rules ?: rules
+/** The rules as they stood at the end of [day], so that changing a limit does not rewrite the week. None hold on a day off. */
+fun AppState.rulesOn(day: Long): List<Rule> = if (day in daysOff) emptyList() else pastRules.filter { it.until >= day }.minByOrNull { it.until }?.rules ?: rules
 
 /** Keeps the rules of the days before [today] when [next] changes them. A week is all the main screen shows. */
 fun rememberRules(before: AppState, next: AppState, today: Long): AppState {
@@ -93,12 +97,13 @@ fun rememberRules(before: AppState, next: AppState, today: Long): AppState {
     return next.copy(pastRules = before.pastRules.filter { it.until >= today - 7 } + PastRules(today - 1, before.rules))
 }
 
-/** [usedToday] returns the time spent today across the given apps, in ms. */
+/** [usedToday] returns the time spent today across the given apps, in ms, and [openedToday] how often they were opened, now included. */
 fun evaluate(
     state: AppState,
     pkg: String,
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
+    openedToday: (Set<String>) -> Int = { 0 },
     usedToday: (Set<String>) -> Long,
 ): Verdict {
     state.passes.filter { it.pkg == pkg && it.until > now }.maxOfOrNull { it.until }
@@ -114,6 +119,8 @@ fun evaluate(
     }
 
     val rules = state.rules.filter { it.enabled && pkg in it.apps }
+    // A session is a decision of its own and holds on a day off too.
+    if (rules.isNotEmpty() && state.isDayOff(at.toLocalDate())) { soonest(MIN); return Verdict.Allow(recheck) }
     for (rule in rules.filter { it.kind == RuleKind.SCHEDULE }) {
         if (rule.windowEnd(at) != null) return Verdict.Block(Reason.SCHEDULE)
         soonest(MIN)
@@ -123,6 +130,10 @@ fun evaluate(
         val left = rule.minutes * MIN - usedToday(rule.apps)
         if (left <= 0) return Verdict.Block(Reason.LIMIT)
         soonest(left)
+    }
+    for (rule in rules.filter { it.kind == RuleKind.OPENS }) {
+        if (at.dayOfWeek.value in rule.days && openedToday(rule.apps) > rule.opens) return Verdict.Block(Reason.OPENS)
+        soonest(MIN)
     }
     return Verdict.Allow(recheck)
 }

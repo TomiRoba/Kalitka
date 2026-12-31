@@ -83,7 +83,7 @@ fun GateScreen(pkg: String, reason: Reason, onLeave: () -> Unit, onOpen: (Int) -
                 GateArt(1f - 0.75f * open, Modifier.size(100.dp), open = open, entrance = rememberEntrance(1100))
                 Column {
                     Text(
-                        stringResource(when (reason) { Reason.LIMIT -> R.string.gate_limit; Reason.SCHEDULE -> R.string.gate_schedule; Reason.SESSION -> R.string.gate_session }),
+                        stringResource(when (reason) { Reason.LIMIT -> R.string.gate_limit; Reason.SCHEDULE -> R.string.gate_schedule; Reason.SESSION -> R.string.gate_session; Reason.OPENS -> R.string.gate_opens }),
                         style = Type.small, color = Palette.muted,
                     )
                     Text(stringResource(R.string.gate_question, label), style = Type.title)

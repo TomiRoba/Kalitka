@@ -168,4 +168,19 @@
     <string name="quick_add">Add to the shade</string>
     <string name="quick_manual">Pull down the shade, tap the pencil and drag “Quick session” up.</string>
     <plurals name="times"><item quantity="one">%d time</item><item quantity="other">%d times</item></plurals>
+    <string name="kind_opens">Openings per day</string>
+    <string name="opens_per_day">Openings a day: %d</string>
+    <string name="opens_hint">Coming back within 30 seconds counts as the same opening.</string>
+    <string name="opens_of">Openings: %1$d of %2$d</string>
+    <string name="gate_opens">No openings left today</string>
+    <string name="day_off">Day off</string>
+    <string name="day_off_text">One day a month without limits or closed hours. Choose it no later than the day before.</string>
+    <string name="day_off_today">Today is your day off</string>
+    <string name="day_off_pick">Choose a day</string>
+    <string name="day_was_off">A day off, no limits</string>
+    <string name="seasons">Seasons</string>
+    <string name="seasons_text">Snow in winter, petals in spring, falling leaves in autumn. In summer the theme stays as it is.</string>
+    <plurals name="opens"><item quantity="one">%d opening</item><item quantity="other">%d openings</item></plurals>
+    <plurals name="left_opens"><item quantity="one">opening left</item><item quantity="other">openings left</item></plurals>
+    <string name="day_off_cancel">Cancel</string>
 </resources>
